@@ -1,0 +1,15 @@
+{
+  "name": "agent-ring",
+  "version": "0.1.0",
+  "description": "Tool-calling agent strategies race against a deterministic fake model, narrated as boxing commentary, scored by an LLM judge.",
+  "type": "module",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  }
+}
