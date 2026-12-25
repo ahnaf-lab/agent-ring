@@ -1,6 +1,7 @@
 import { FakeModel } from './providers/fakeModel.js';
 import { CONTESTANTS } from './strategies/index.js';
 import { FIXTURE_TASK, FIXTURE_VALUES, buildFixtureTools } from './fixtures/task.js';
+import { renderRace } from './tui.js';
 
 /**
  * Demo wiring: both contestants attempt the exact same fixed fixture task,
@@ -41,36 +42,22 @@ const MODEL_BUILDERS = {
   'Plan-and-Execute': buildPlanAndExecuteModel,
 };
 
-function formatRound(index, { action, observation }) {
-  const label = action.type === 'tool_call' ? `${action.tool}(${JSON.stringify(action.args)})` : action.type;
-  const outcome = observation.ok ? JSON.stringify(observation.result) : `error: ${observation.error}`;
-  return `round ${index + 1}: ${label} -> ${outcome}`;
-}
-
-export async function runRace() {
-  console.log(`task: ${FIXTURE_TASK}`);
-  const results = [];
+export async function runRace({ delayMs = 0 } = {}) {
+  const raceResults = [];
 
   for (const contestant of CONTESTANTS) {
     const model = MODEL_BUILDERS[contestant.name]();
     const result = await contestant.run({ model, tools: buildFixtureTools(), task: FIXTURE_TASK });
-
-    console.log(`\n-- ${contestant.name} --`);
-    result.history.forEach((round, index) => console.log(formatRound(index, round)));
-    console.log(`status: ${result.status}${result.output !== undefined ? `, output: ${result.output}` : ''}`);
-
-    results.push({ name: contestant.name, rounds: result.history.length, status: result.status });
+    raceResults.push({ name: contestant.name, result });
   }
 
-  console.log('\n-- summary --');
-  for (const { name, rounds, status } of results) {
-    console.log(`${name}: ${rounds} tool call(s), status ${status}`);
-  }
+  await renderRace(FIXTURE_TASK, raceResults, { delayMs });
 
-  return results;
+  return raceResults.map(({ name, result }) => ({ name, rounds: result.history.length, status: result.status }));
 }
 
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
-  runRace();
+  const delayMs = process.env.AGENT_RING_FAST ? 0 : 150;
+  runRace({ delayMs });
 }

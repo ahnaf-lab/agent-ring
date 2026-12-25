@@ -1,10 +1,13 @@
 # agent-ring
 
 A terminal tool where tool-calling agent strategies compete to solve the same
-fixed task against a deterministic fake model. This milestone adds the first
-two contestants — a **ReAct** strategy and a **plan-and-execute** strategy —
-and has them race against the exact same fixed fixture task, on top of the
-plan/act/observe/retry agent loop built in the previous milestone.
+fixed task against a deterministic fake model, narrated live as boxing
+commentary. Two contestants — a **ReAct** strategy and a **plan-and-execute**
+strategy — race against the exact same fixed fixture task, on top of the
+plan/act/observe/retry agent loop built in an earlier milestone. This
+milestone adds the renderer: it turns each contestant's tool-call history
+into round-by-round commentary ("throws a jab", "connects for 9!") instead of
+dumping a flat transcript.
 
 ## Install
 
@@ -18,30 +21,34 @@ npm install
 
 Run the bundled race, which has both contestants attempt the same fixed
 fixture task ("find the maximum of a list, then double it") against their
-own scripted fake model, and prints each one's transcript:
+own scripted fake model, and narrates each one's tool calls live, round by
+round:
 
 ```sh
 npm start
 ```
 
+By default each line is paced out with a short delay for a "live" feel; set
+`AGENT_RING_FAST=1` to print instantly (useful when piping output).
+
 Example output:
 
 ```
-task: Find the maximum of [3, 7, 2, 9, 4], then double it.
+Tonight's bout: Find the maximum of [3, 7, 2, 9, 4], then double it.
 
--- ReAct --
-round 1: max({"values":[3,7,2,9,4]}) -> 9
-round 2: double({"value":9}) -> 18
-status: done, output: 18
+-- ReAct enters the ring --
+Round 1: ReAct throws a jab — max({"values":[3,7,2,9,4]}) connects for 9!
+Round 2: ReAct throws a cross — double({"value":9}) connects for 18!
+ReAct lands the finishing blow — knockout with output 18!
 
--- Plan-and-Execute --
-round 1: max({"values":[3,7,2,9,4]}) -> 9
-round 2: double({"value":9}) -> 18
-status: done, output: 18
+-- Plan-and-Execute enters the ring --
+Round 1: Plan-and-Execute throws a jab — max({"values":[3,7,2,9,4]}) connects for 9!
+Round 2: Plan-and-Execute throws a cross — double({"value":9}) connects for 18!
+Plan-and-Execute lands the finishing blow — knockout with output 18!
 
--- summary --
-ReAct: 2 tool call(s), status done
-Plan-and-Execute: 2 tool call(s), status done
+-- judges' scorecards --
+ReAct: 2 punch(es) thrown, done
+Plan-and-Execute: 2 punch(es) thrown, done
 ```
 
 The two strategies differ in *how* they decide, not just in outcome:
@@ -76,7 +83,12 @@ npm test
   fair. The underlying plan/act/observe/retry mechanics (tool dispatch,
   failure handling, step budgets) live in `runAgentLoop` and the shared
   `act` helper in `src/agentLoop.js`, and tool registration is handled by
-  `createTool` in `src/tools.js`.
+  `createTool` in `src/tools.js`. The live commentary renderer —
+  `narrateRound`/`narrateVerdict` in `src/commentary.js` and `renderRace` in
+  `src/tui.js` — turns each contestant's tool-call history into round-by-round
+  narration, which is what makes the two strategies' different orchestration
+  choices (one tool call at a time vs. a whole plan executed blindly)
+  visible as they happen rather than only in a final transcript.
 - **LLM evaluation (deterministic test harness for a model interface):** the
   model either strategy talks to is defined purely by the `Provider`
   interface in `src/providers/provider.js`. `FakeModel` in
