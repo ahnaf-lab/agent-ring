@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { renderRace } from '../src/tui.js';
+import { renderRace, renderJudgment } from '../src/tui.js';
+import { RUBRIC } from '../src/judge/rubric.js';
 
 function buildResult(toolName) {
   return {
@@ -53,4 +54,36 @@ test('renderRace defaults to no delay so it resolves immediately in tests', asyn
   await renderRace('double 9', [{ name: 'ReAct', result: buildResult('double') }], { write: (line) => lines.push(line) });
 
   assert.ok(Date.now() - start < 100);
+});
+
+test('renderJudgment writes each scorecard then the declared winner', async () => {
+  const lines = [];
+  const scorecards = [
+    { name: 'ReAct', scores: { correctness: 5, efficiency: 3, reliability: 5 }, rationale: 'slower', total: 26, maxTotal: 30 },
+    { name: 'Plan-and-Execute', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'fastest', total: 30, maxTotal: 30 },
+  ];
+
+  await renderJudgment({ scorecards, winner: 'Plan-and-Execute' }, RUBRIC, { write: (line) => lines.push(line) });
+  const output = lines.join('');
+
+  assert.match(output, /rubric scorecards/);
+  assert.match(output, /ReAct's scorecard — slower/);
+  assert.match(output, /Plan-and-Execute's scorecard — fastest/);
+  assert.match(output, /Plan-and-Execute wins by judges' decision — knockout!/);
+
+  const reactIndex = lines.findIndex((line) => line.includes("ReAct's scorecard"));
+  const winnerIndex = lines.findIndex((line) => line.includes('wins by'));
+  assert.ok(reactIndex < winnerIndex);
+});
+
+test('renderJudgment reports a split decision when there is no winner', async () => {
+  const lines = [];
+  const scorecards = [
+    { name: 'ReAct', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'tied', total: 30, maxTotal: 30 },
+    { name: 'Plan-and-Execute', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'tied', total: 30, maxTotal: 30 },
+  ];
+
+  await renderJudgment({ scorecards, winner: null }, RUBRIC, { write: (line) => lines.push(line) });
+
+  assert.match(lines.join(''), /split decision/);
 });

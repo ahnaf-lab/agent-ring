@@ -1,4 +1,4 @@
-import { narrateRound, narrateVerdict } from './commentary.js';
+import { narrateRound, narrateVerdict, narrateScorecard, narrateWinner } from './commentary.js';
 
 /**
  * Live-commentary renderer: takes the finished { name, result } transcript
@@ -19,6 +19,19 @@ export async function renderRace(task, raceResults, { write = (line) => process.
   for (const { name, result } of raceResults) {
     await emit(write, delayMs, `${name}: ${result.history.length} punch(es) thrown, ${result.status}\n`);
   }
+}
+
+/**
+ * Live-commentary renderer for the judge's rubric scoring, paced out the
+ * same way as renderRace: one contestant's scorecard at a time, then the
+ * declared winner (or split decision) last.
+ */
+export async function renderJudgment({ scorecards, winner }, rubric, { write = (line) => process.stdout.write(line), delayMs = 0 } = {}) {
+  await emit(write, delayMs, "\n-- judge's rubric scorecards --\n");
+  for (const scorecard of scorecards) {
+    await emit(write, delayMs, `${narrateScorecard(scorecard, rubric)}\n`);
+  }
+  await emit(write, delayMs, `\n${narrateWinner(winner)}\n`);
 }
 
 async function renderContestant(name, result, write, delayMs) {

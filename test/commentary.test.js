@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { punchName, narrateRound, narrateVerdict } from '../src/commentary.js';
+import { punchName, narrateRound, narrateVerdict, narrateScorecard, narrateWinner } from '../src/commentary.js';
+import { RUBRIC } from '../src/judge/rubric.js';
 
 test('punchName cycles deterministically through a fixed list', () => {
   assert.equal(punchName(0), 'jab');
@@ -39,4 +40,30 @@ test('narrateVerdict reports a stopped fight for a failed result', () => {
 test('narrateVerdict reports no decision when steps run out', () => {
   const line = narrateVerdict('ReAct', { status: 'max_steps_exceeded' });
   assert.match(line, /no decision/);
+});
+
+test('narrateScorecard lists every rubric criterion and the weighted total', () => {
+  const scorecard = {
+    name: 'ReAct',
+    scores: { correctness: 5, efficiency: 3, reliability: 5 },
+    rationale: 'reached the right answer',
+    total: 26,
+    maxTotal: 30,
+  };
+
+  const text = narrateScorecard(scorecard, RUBRIC);
+
+  assert.match(text, /^ReAct's scorecard — reached the right answer/);
+  assert.match(text, /Correctness: 5\/5/);
+  assert.match(text, /Efficiency: 3\/5/);
+  assert.match(text, /Reliability: 5\/5/);
+  assert.match(text, /total: 26\/30/);
+});
+
+test('narrateWinner announces the named winner', () => {
+  assert.match(narrateWinner('ReAct'), /ReAct wins by judges' decision — knockout!/);
+});
+
+test('narrateWinner announces a split decision when there is no winner', () => {
+  assert.match(narrateWinner(null), /split decision/);
 });

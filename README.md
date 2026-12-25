@@ -2,12 +2,15 @@
 
 A terminal tool where tool-calling agent strategies compete to solve the same
 fixed task against a deterministic fake model, narrated live as boxing
-commentary. Two contestants — a **ReAct** strategy and a **plan-and-execute**
-strategy — race against the exact same fixed fixture task, on top of the
-plan/act/observe/retry agent loop built in an earlier milestone. This
-milestone adds the renderer: it turns each contestant's tool-call history
-into round-by-round commentary ("throws a jab", "connects for 9!") instead of
-dumping a flat transcript.
+commentary, then scored by a rubric-based judge who declares a winner. Two
+contestants — a **ReAct** strategy and a **plan-and-execute** strategy — race
+against the exact same fixed fixture task, on top of the plan/act/observe/retry
+agent loop built in an earlier milestone, and their tool-call history is
+narrated round by round ("throws a jab", "connects for 9!") instead of
+dumped as a flat transcript. This milestone adds the judge: once both
+contestants finish, a rubric-based LLM judge scores each final transcript on
+correctness, efficiency, and reliability, and declares a knockout winner (or a
+split decision on an exact tie).
 
 ## Install
 
@@ -49,6 +52,20 @@ Plan-and-Execute lands the finishing blow — knockout with output 18!
 -- judges' scorecards --
 ReAct: 2 punch(es) thrown, done
 Plan-and-Execute: 2 punch(es) thrown, done
+
+-- judge's rubric scorecards --
+ReAct's scorecard — reached the correct answer, but needed a separate decision for every single tool call
+  Correctness: 5/5
+  Efficiency: 3/5
+  Reliability: 5/5
+  total: 26/30
+Plan-and-Execute's scorecard — reached the correct answer by committing to the whole plan in one decision
+  Correctness: 5/5
+  Efficiency: 5/5
+  Reliability: 5/5
+  total: 30/30
+
+Plan-and-Execute wins by judges' decision — knockout!
 ```
 
 The two strategies differ in *how* they decide, not just in outcome:
@@ -66,6 +83,18 @@ Both strategies are addressed through the exact same `Provider.generate(context)
 interface (`src/providers/provider.js`); only the action type returned
 (`'tool_call'` vs `'plan'`) differs, so one `FakeModel` class serves both
 strategies in tests with no special-casing.
+
+Once both contestants finish, their final transcripts are scored against a
+fixed rubric — `RUBRIC` in `src/judge/rubric.js` — covering correctness,
+efficiency, and reliability. The judge is addressed through the same kind of
+interface as the model: `JudgeProvider.score(context)` in
+`src/judge/provider.js`, implemented for tests and demos by `FakeJudge` in
+`src/judge/fakeJudge.js`, which returns a recorded verdict (per-criterion
+scores plus a one-line rationale) for each contestant by name instead of
+calling a live judge. `scoreMatch` in `src/judge/scoreMatch.js` reduces each
+verdict to a weighted total via `weightedTotal` and declares the
+higher-scoring contestant the winner — or, on an exact tie, a split decision
+with no winner, rather than picking one arbitrarily.
 
 Run the test suite:
 
@@ -89,9 +118,9 @@ npm test
   narration, which is what makes the two strategies' different orchestration
   choices (one tool call at a time vs. a whole plan executed blindly)
   visible as they happen rather than only in a final transcript.
-- **LLM evaluation (deterministic test harness for a model interface):** the
-  model either strategy talks to is defined purely by the `Provider`
-  interface in `src/providers/provider.js`. `FakeModel` in
+- **LLM evaluation (deterministic test harness, plus a rubric-based
+  LLM-as-judge):** the model either strategy talks to is defined purely by
+  the `Provider` interface in `src/providers/provider.js`. `FakeModel` in
   `src/providers/fakeModel.js` implements that interface as a pure function
   of conversation history length — scriptable either as a flat array (for
   strategies that add one history entry per decision) or as a `Map` keyed by
@@ -99,8 +128,17 @@ npm test
   decisions can add many history entries at once). This lets
   `test/agentLoop.test.js` and `test/strategies.test.js` assert exact
   transcripts, including retry and replan paths, for both strategies without
-  ever calling a live model. Later milestones reuse this same interface for
-  real providers and for the judge that scores transcripts.
+  ever calling a live model. The judge that scores each contestant's final
+  transcript is built the same way: `JudgeProvider.score(context)` in
+  `src/judge/provider.js` is the interface a real LLM judge would implement,
+  `FakeJudge` in `src/judge/fakeJudge.js` stands in for it in tests and demos
+  with recorded verdicts keyed by contestant name, `RUBRIC` in
+  `src/judge/rubric.js` is the fixed set of weighted criteria (correctness,
+  efficiency, reliability) every verdict is scored against, and `scoreMatch`
+  in `src/judge/scoreMatch.js` is the eval harness that turns a judge's
+  per-criterion scores into a weighted total per contestant and declares a
+  winner. `test/judge.test.js` asserts this scoring end to end — including
+  the tie-breaking rule — against the fake judge, never a live API.
 
 ## Status
 

@@ -37,3 +37,24 @@ export function narrateVerdict(contestantName, result) {
   }
   return `${contestantName} is still standing when the bell rings — no decision.`;
 }
+
+/**
+ * Renders one contestant's rubric scorecard — the judge's recorded verdict,
+ * reduced to a weighted total by src/judge/rubric.js — as a block of lines:
+ * one per criterion, then the weighted total.
+ */
+export function narrateScorecard(scorecard, rubric) {
+  const lines = [`${scorecard.name}'s scorecard — ${scorecard.rationale}`];
+  for (const criterion of rubric) {
+    lines.push(`  ${criterion.label}: ${scorecard.scores[criterion.key]}/${criterion.maxScore}`);
+  }
+  lines.push(`  total: ${scorecard.total}/${scorecard.maxTotal}`);
+  return lines.join('\n');
+}
+
+export function narrateWinner(winner) {
+  if (!winner) {
+    return "It's a split decision — the judges can't separate them, no knockout winner tonight.";
+  }
+  return `${winner} wins by judges' decision — knockout!`;
+}

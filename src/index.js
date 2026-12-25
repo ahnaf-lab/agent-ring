@@ -1,7 +1,8 @@
 import { FakeModel } from './providers/fakeModel.js';
 import { CONTESTANTS } from './strategies/index.js';
 import { FIXTURE_TASK, FIXTURE_VALUES, buildFixtureTools } from './fixtures/task.js';
-import { renderRace } from './tui.js';
+import { renderRace, renderJudgment } from './tui.js';
+import { FakeJudge, RUBRIC, scoreMatch } from './judge/index.js';
 
 /**
  * Demo wiring: both contestants attempt the exact same fixed fixture task,
@@ -42,6 +43,35 @@ const MODEL_BUILDERS = {
   'Plan-and-Execute': buildPlanAndExecuteModel,
 };
 
+/**
+ * Recorded fake-judge output: what a real LLM judge would be expected to
+ * return after reading the rubric and each contestant's transcript. Both
+ * contestants reach the correct answer, but ReAct needed three separate
+ * model decisions for a two-step task (one per tool call, plus the final),
+ * while Plan-and-Execute committed to the whole plan in a single decision —
+ * which is what the recorded efficiency scores below reflect.
+ */
+function buildFixtureJudge() {
+  return new FakeJudge(
+    new Map([
+      [
+        'ReAct',
+        {
+          scores: { correctness: 5, efficiency: 3, reliability: 5 },
+          rationale: 'reached the correct answer, but needed a separate decision for every single tool call',
+        },
+      ],
+      [
+        'Plan-and-Execute',
+        {
+          scores: { correctness: 5, efficiency: 5, reliability: 5 },
+          rationale: 'reached the correct answer by committing to the whole plan in one decision',
+        },
+      ],
+    ]),
+  );
+}
+
 export async function runRace({ delayMs = 0 } = {}) {
   const raceResults = [];
 
@@ -53,7 +83,13 @@ export async function runRace({ delayMs = 0 } = {}) {
 
   await renderRace(FIXTURE_TASK, raceResults, { delayMs });
 
-  return raceResults.map(({ name, result }) => ({ name, rounds: result.history.length, status: result.status }));
+  const judgment = scoreMatch({ task: FIXTURE_TASK, rubric: RUBRIC, judge: buildFixtureJudge(), raceResults });
+  await renderJudgment(judgment, RUBRIC, { delayMs });
+
+  return {
+    results: raceResults.map(({ name, result }) => ({ name, rounds: result.history.length, status: result.status })),
+    judgment,
+  };
 }
 
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
