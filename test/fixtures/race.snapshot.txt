@@ -1,0 +1,41 @@
+Tonight's bout: Find the maximum of [3, 7, 2, 9, 4], then double it.
+
+-- ReAct enters the ring --
+Round 1: ReAct throws a jab — max({"values":[3,7,2,9,4]}) connects for 9!
+Round 2: ReAct throws a cross — double({"value":9}) connects for 18!
+ReAct lands the finishing blow — knockout with output 18!
+
+-- Plan-and-Execute enters the ring --
+Round 1: Plan-and-Execute throws a jab — max({"values":[3,7,2,9,4]}) connects for 9!
+Round 2: Plan-and-Execute throws a cross — double({"value":9}) connects for 18!
+Plan-and-Execute lands the finishing blow — knockout with output 18!
+
+-- judges' scorecards --
+ReAct: 2 punch(es) thrown, done
+Plan-and-Execute: 2 punch(es) thrown, done
+
+-- judge's rubric scorecards --
+ReAct's scorecard — reached the correct answer, but needed a separate decision for every single tool call
+  Correctness: 5/5
+  Efficiency: 3/5
+  Reliability: 5/5
+  total: 26/30
+Plan-and-Execute's scorecard — reached the correct answer by committing to the whole plan in one decision
+  Correctness: 5/5
+  Efficiency: 5/5
+  Reliability: 5/5
+  total: 30/30
+
+Plan-and-Execute wins by judges' decision — knockout!
+
+The bell rings for the final time...
+Plan-and-Execute winds up...
+K...
+K.O...
+K.O.!
+Plan-and-Execute scores the knockout!
+
+=== FINAL SCOREBOARD ===
+Rank  Contestant        Correctness  Efficiency  Reliability  Total
+1st   Plan-and-Execute  5/5  5/5  5/5  30/30  *
+2nd   ReAct             5/5  3/5  5/5  26/30

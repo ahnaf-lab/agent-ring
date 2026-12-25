@@ -10,9 +10,12 @@ narrated round by round ("throws a jab", "connects for 9!") instead of
 dumped as a flat transcript. Once both contestants finish, a rubric-based
 LLM judge scores each final transcript on correctness, efficiency, and
 reliability, and declares a knockout winner (or a split decision on an exact
-tie). This milestone adds the verdict screen: the judge's decision plays out
-as a short knockout animation, then a final scoreboard ranks both
-contestants side by side by weighted total.
+tie). The judge's decision plays out as a short knockout animation, then a
+final scoreboard ranks both contestants side by side by weighted total. This
+milestone adds a snapshot test: the entire race — commentary, scorecards,
+and verdict — is pinned character-for-character against a checked-in golden
+transcript, so any change to the output is caught exactly, not just
+approximately.
 
 ## Install
 
@@ -116,6 +119,14 @@ Run the test suite:
 npm test
 ```
 
+`test/snapshot.test.js` runs that exact pipeline end to end and checks the
+rendered output against a golden transcript checked into
+`test/fixtures/race.snapshot.txt`, plus the exact per-criterion scores and
+winner. Because every model, tool, and judge involved is a scripted fake
+fed by the one fixed fixture task, the whole race is reproducible byte for
+byte — there is no live API, no randomness, and no clock to make the output
+differ from one run to the next.
+
 ## What this demonstrates
 
 - **Agent orchestration (two competing planning strategies):** `src/strategies/react.js`
@@ -161,7 +172,17 @@ npm test
   result (who won, and why) separate from how it's presented, the same
   separation `scoreMatch` keeps from `FakeJudge`. `test/verdict.test.js`
   asserts the ranking (including tie handling) and winner marker directly
-  against those pure builders, with no timers involved.
+  against those pure builders, with no timers involved. `test/snapshot.test.js`
+  is the regression suite that ties all of the above together: it runs
+  `runRace` in `src/index.js` end to end — both contestants, both fake
+  models, the fake judge, every renderer — and diffs the exact output
+  against the golden transcript in `test/fixtures/race.snapshot.txt`, plus
+  the exact per-criterion scores and declared winner. Because the fixture
+  task and every fake are fixed inputs with no randomness, that transcript
+  is reproducible byte for byte, which is what makes an exact (rather than
+  approximate, regex-based) snapshot assertion possible here, and what a
+  snapshot regression test looks like once the model behind the interface
+  is swapped from a fake to a real one.
 
 ## Status
 

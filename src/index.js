@@ -12,7 +12,7 @@ import { FakeJudge, RUBRIC, scoreMatch } from './judge/index.js';
  * both are deterministic stand-ins for a real model that would reason its
  * way to the same two tool calls.
  */
-function buildReactModel() {
+export function buildReactModel() {
   return new FakeModel([
     { type: 'tool_call', tool: 'max', args: { values: FIXTURE_VALUES } },
     { type: 'tool_call', tool: 'double', args: { value: Math.max(...FIXTURE_VALUES) } },
@@ -20,7 +20,7 @@ function buildReactModel() {
   ]);
 }
 
-function buildPlanAndExecuteModel() {
+export function buildPlanAndExecuteModel() {
   return new FakeModel(
     new Map([
       [
@@ -51,7 +51,7 @@ const MODEL_BUILDERS = {
  * while Plan-and-Execute committed to the whole plan in a single decision —
  * which is what the recorded efficiency scores below reflect.
  */
-function buildFixtureJudge() {
+export function buildFixtureJudge() {
   return new FakeJudge(
     new Map([
       [
@@ -72,7 +72,13 @@ function buildFixtureJudge() {
   );
 }
 
-export async function runRace({ delayMs = 0 } = {}) {
+/**
+ * `write` defaults to process.stdout.write (via tui.js) for the real CLI, but
+ * can be overridden so a test can capture the exact text of a full race —
+ * commentary, judgment, and verdict screen — in one deterministic string,
+ * since every model, tool, and judge involved is a scripted fake.
+ */
+export async function runRace({ delayMs = 0, write } = {}) {
   const raceResults = [];
 
   for (const contestant of CONTESTANTS) {
@@ -81,11 +87,13 @@ export async function runRace({ delayMs = 0 } = {}) {
     raceResults.push({ name: contestant.name, result });
   }
 
-  await renderRace(FIXTURE_TASK, raceResults, { delayMs });
+  const renderOptions = write ? { delayMs, write } : { delayMs };
+
+  await renderRace(FIXTURE_TASK, raceResults, renderOptions);
 
   const judgment = scoreMatch({ task: FIXTURE_TASK, rubric: RUBRIC, judge: buildFixtureJudge(), raceResults });
-  await renderJudgment(judgment, RUBRIC, { delayMs });
-  await renderVerdictScreen(judgment, RUBRIC, { delayMs });
+  await renderJudgment(judgment, RUBRIC, renderOptions);
+  await renderVerdictScreen(judgment, RUBRIC, renderOptions);
 
   return {
     results: raceResults.map(({ name, result }) => ({ name, rounds: result.history.length, status: result.status })),
