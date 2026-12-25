@@ -26,6 +26,21 @@ test('FakeModel is deterministic for the same history length', () => {
   assert.equal(first.tool, 'add');
 });
 
+test('FakeModel also accepts a Map script keyed by history.length', () => {
+  const model = new FakeModel(
+    new Map([
+      [0, { type: 'tool_call', tool: 'add', args: { a: 1, b: 1 } }],
+      [1, { type: 'final', output: '2' }],
+    ]),
+  );
+
+  const first = model.generate({ task: 't', tools: [], history: [] });
+  const second = model.generate({ task: 't', tools: [], history: [{}] });
+
+  assert.equal(first.tool, 'add');
+  assert.equal(second.type, 'final');
+});
+
 test('runAgentLoop completes a successful plan/act/observe sequence', async () => {
   const model = new FakeModel([
     { type: 'tool_call', tool: 'add', args: { a: 2, b: 3 } },

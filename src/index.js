@@ -1,45 +1,76 @@
-import { runAgentLoop } from './agentLoop.js';
 import { FakeModel } from './providers/fakeModel.js';
-import { createTool } from './tools.js';
+import { CONTESTANTS } from './strategies/index.js';
+import { FIXTURE_TASK, FIXTURE_VALUES, buildFixtureTools } from './fixtures/task.js';
 
 /**
- * Demo wiring: a fixed arithmetic task, two tools, and a scripted fake model
- * that deliberately calls an unknown tool first so the retry path runs too.
- * This is the smallest end-to-end exercise of plan/act/observe/retry.
+ * Demo wiring: both contestants attempt the exact same fixed fixture task,
+ * each driven by its own scripted fake model. The scripts differ because the
+ * two strategies expect different action shapes from the model (ReAct asks
+ * for one tool call at a time; plan-and-execute asks for a whole plan), but
+ * both are deterministic stand-ins for a real model that would reason its
+ * way to the same two tool calls.
  */
-function buildDemoTools() {
-  const add = createTool('add', 'Add two numbers', ({ a, b }) => a + b);
-  const multiply = createTool('multiply', 'Multiply two numbers', ({ a, b }) => a * b);
-  return [add, multiply];
-}
-
-function buildDemoModel() {
+function buildReactModel() {
   return new FakeModel([
-    { type: 'tool_call', tool: 'subtract', args: { a: 2, b: 3 } },
-    { type: 'tool_call', tool: 'add', args: { a: 2, b: 3 } },
-    { type: 'tool_call', tool: 'multiply', args: { a: 5, b: 4 } },
-    { type: 'final', output: '20' },
+    { type: 'tool_call', tool: 'max', args: { values: FIXTURE_VALUES } },
+    { type: 'tool_call', tool: 'double', args: { value: Math.max(...FIXTURE_VALUES) } },
+    { type: 'final', output: String(Math.max(...FIXTURE_VALUES) * 2) },
   ]);
 }
 
-export async function runDemo() {
-  const result = await runAgentLoop({
-    model: buildDemoModel(),
-    tools: buildDemoTools(),
-    task: 'Compute (2 + 3) * 4',
-  });
+function buildPlanAndExecuteModel() {
+  return new FakeModel(
+    new Map([
+      [
+        0,
+        {
+          type: 'plan',
+          steps: [
+            { tool: 'max', args: { values: FIXTURE_VALUES } },
+            { tool: 'double', args: { value: Math.max(...FIXTURE_VALUES) } },
+          ],
+        },
+      ],
+      [2, { type: 'final', output: String(Math.max(...FIXTURE_VALUES) * 2) }],
+    ]),
+  );
+}
 
-  for (const [index, { action, observation }] of result.history.entries()) {
-    const label = action.type === 'tool_call' ? `${action.tool}(${JSON.stringify(action.args)})` : action.type;
-    const outcome = observation.ok ? JSON.stringify(observation.result) : `error: ${observation.error}`;
-    console.log(`round ${index + 1}: ${label} -> ${outcome}`);
+const MODEL_BUILDERS = {
+  ReAct: buildReactModel,
+  'Plan-and-Execute': buildPlanAndExecuteModel,
+};
+
+function formatRound(index, { action, observation }) {
+  const label = action.type === 'tool_call' ? `${action.tool}(${JSON.stringify(action.args)})` : action.type;
+  const outcome = observation.ok ? JSON.stringify(observation.result) : `error: ${observation.error}`;
+  return `round ${index + 1}: ${label} -> ${outcome}`;
+}
+
+export async function runRace() {
+  console.log(`task: ${FIXTURE_TASK}`);
+  const results = [];
+
+  for (const contestant of CONTESTANTS) {
+    const model = MODEL_BUILDERS[contestant.name]();
+    const result = await contestant.run({ model, tools: buildFixtureTools(), task: FIXTURE_TASK });
+
+    console.log(`\n-- ${contestant.name} --`);
+    result.history.forEach((round, index) => console.log(formatRound(index, round)));
+    console.log(`status: ${result.status}${result.output !== undefined ? `, output: ${result.output}` : ''}`);
+
+    results.push({ name: contestant.name, rounds: result.history.length, status: result.status });
   }
-  console.log(`status: ${result.status}${result.output !== undefined ? `, output: ${result.output}` : ''}`);
 
-  return result;
+  console.log('\n-- summary --');
+  for (const { name, rounds, status } of results) {
+    console.log(`${name}: ${rounds} tool call(s), status ${status}`);
+  }
+
+  return results;
 }
 
 const isMain = process.argv[1] && import.meta.url === `file://${process.argv[1]}`;
 if (isMain) {
-  runDemo();
+  runRace();
 }

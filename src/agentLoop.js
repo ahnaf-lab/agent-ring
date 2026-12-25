@@ -52,7 +52,7 @@ export async function runAgentLoop({
   return { status: 'max_steps_exceeded', history };
 }
 
-async function act(toolMap, action) {
+export async function act(toolMap, action) {
   const tool = toolMap.get(action.tool);
   if (!tool) {
     return { ok: false, error: `Unknown tool: ${action.tool}` };

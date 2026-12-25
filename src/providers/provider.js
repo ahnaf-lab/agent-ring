@@ -16,7 +16,12 @@
  *
  * Action returned by generate() is one of:
  *   { type: 'tool_call', tool: string, args: object }
+ *   { type: 'plan', steps: Array<{ tool: string, args: object }> }
  *   { type: 'final', output: string }
+ *
+ * 'tool_call' and 'final' are used by the ReAct strategy (one decision per
+ * round); 'plan' and 'final' are used by the plan-and-execute strategy
+ * (a whole sequence of tool calls decided at once). See src/strategies/.
  */
 export class Provider {
   generate(_context) {
