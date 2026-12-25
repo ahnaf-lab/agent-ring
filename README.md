@@ -7,10 +7,12 @@ contestants — a **ReAct** strategy and a **plan-and-execute** strategy — rac
 against the exact same fixed fixture task, on top of the plan/act/observe/retry
 agent loop built in an earlier milestone, and their tool-call history is
 narrated round by round ("throws a jab", "connects for 9!") instead of
-dumped as a flat transcript. This milestone adds the judge: once both
-contestants finish, a rubric-based LLM judge scores each final transcript on
-correctness, efficiency, and reliability, and declares a knockout winner (or a
-split decision on an exact tie).
+dumped as a flat transcript. Once both contestants finish, a rubric-based
+LLM judge scores each final transcript on correctness, efficiency, and
+reliability, and declares a knockout winner (or a split decision on an exact
+tie). This milestone adds the verdict screen: the judge's decision plays out
+as a short knockout animation, then a final scoreboard ranks both
+contestants side by side by weighted total.
 
 ## Install
 
@@ -66,6 +68,18 @@ Plan-and-Execute's scorecard — reached the correct answer by committing to the
   total: 30/30
 
 Plan-and-Execute wins by judges' decision — knockout!
+
+The bell rings for the final time...
+Plan-and-Execute winds up...
+K...
+K.O...
+K.O.!
+Plan-and-Execute scores the knockout!
+
+=== FINAL SCOREBOARD ===
+Rank  Contestant        Correctness  Efficiency  Reliability  Total
+1st   Plan-and-Execute  5/5  5/5  5/5  30/30  *
+2nd   ReAct             5/5  3/5  5/5  26/30
 ```
 
 The two strategies differ in *how* they decide, not just in outcome:
@@ -138,7 +152,16 @@ npm test
   in `src/judge/scoreMatch.js` is the eval harness that turns a judge's
   per-criterion scores into a weighted total per contestant and declares a
   winner. `test/judge.test.js` asserts this scoring end to end — including
-  the tie-breaking rule — against the fake judge, never a live API.
+  the tie-breaking rule — against the fake judge, never a live API. The
+  verdict is then carried onto a dedicated screen: `buildKnockoutFrames` and
+  `buildScoreboard` in `src/verdict.js` turn a judgment's winner (or lack of
+  one) into animation frames and a ranked scoreboard respectively, purely as
+  data, and `renderVerdictScreen` in `src/tui.js` paces that same `emit`
+  helper used by the rest of the TUI to play it out — keeping the eval
+  result (who won, and why) separate from how it's presented, the same
+  separation `scoreMatch` keeps from `FakeJudge`. `test/verdict.test.js`
+  asserts the ranking (including tie handling) and winner marker directly
+  against those pure builders, with no timers involved.
 
 ## Status
 

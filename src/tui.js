@@ -1,4 +1,5 @@
 import { narrateRound, narrateVerdict, narrateScorecard, narrateWinner } from './commentary.js';
+import { buildKnockoutFrames, buildScoreboard } from './verdict.js';
 
 /**
  * Live-commentary renderer: takes the finished { name, result } transcript
@@ -32,6 +33,24 @@ export async function renderJudgment({ scorecards, winner }, rubric, { write = (
     await emit(write, delayMs, `${narrateScorecard(scorecard, rubric)}\n`);
   }
   await emit(write, delayMs, `\n${narrateWinner(winner)}\n`);
+}
+
+/**
+ * Verdict screen: run after renderJudgment, once the rubric scorecards are
+ * already on screen. Plays out a short knockout animation (or, on a split
+ * decision, a trip to the scorecards instead) and then prints the final
+ * scoreboard ranking every contestant by weighted total side by side.
+ */
+export async function renderVerdictScreen({ scorecards, winner }, rubric, { write = (line) => process.stdout.write(line), delayMs = 0 } = {}) {
+  await emit(write, delayMs, '\n');
+  for (const frame of buildKnockoutFrames(winner)) {
+    await emit(write, delayMs, `${frame}\n`);
+  }
+
+  await emit(write, delayMs, '\n');
+  for (const line of buildScoreboard(scorecards, rubric, winner)) {
+    await emit(write, delayMs, `${line}\n`);
+  }
 }
 
 async function renderContestant(name, result, write, delayMs) {

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { renderRace, renderJudgment } from '../src/tui.js';
+import { renderRace, renderJudgment, renderVerdictScreen } from '../src/tui.js';
 import { RUBRIC } from '../src/judge/rubric.js';
 
 function buildResult(toolName) {
@@ -85,5 +85,38 @@ test('renderJudgment reports a split decision when there is no winner', async ()
 
   await renderJudgment({ scorecards, winner: null }, RUBRIC, { write: (line) => lines.push(line) });
 
+  assert.match(lines.join(''), /split decision/);
+});
+
+test('renderVerdictScreen plays the knockout animation before the final scoreboard', async () => {
+  const lines = [];
+  const scorecards = [
+    { name: 'ReAct', scores: { correctness: 5, efficiency: 3, reliability: 5 }, rationale: 'slower', total: 26, maxTotal: 30 },
+    { name: 'Plan-and-Execute', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'fastest', total: 30, maxTotal: 30 },
+  ];
+
+  await renderVerdictScreen({ scorecards, winner: 'Plan-and-Execute' }, RUBRIC, { write: (line) => lines.push(line) });
+  const output = lines.join('');
+
+  assert.match(output, /K\.O\.!/);
+  assert.match(output, /FINAL SCOREBOARD/);
+  assert.match(output, /1st.*Plan-and-Execute/);
+
+  const koIndex = lines.findIndex((line) => line.includes('K.O.!'));
+  const scoreboardIndex = lines.findIndex((line) => line.includes('FINAL SCOREBOARD'));
+  assert.ok(koIndex < scoreboardIndex);
+});
+
+test('renderVerdictScreen defaults to no delay so it resolves immediately in tests', async () => {
+  const lines = [];
+  const scorecards = [
+    { name: 'ReAct', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'tied', total: 30, maxTotal: 30 },
+    { name: 'Plan-and-Execute', scores: { correctness: 5, efficiency: 5, reliability: 5 }, rationale: 'tied', total: 30, maxTotal: 30 },
+  ];
+  const start = Date.now();
+
+  await renderVerdictScreen({ scorecards, winner: null }, RUBRIC, { write: (line) => lines.push(line) });
+
+  assert.ok(Date.now() - start < 100);
   assert.match(lines.join(''), /split decision/);
 });

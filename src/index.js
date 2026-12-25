@@ -1,7 +1,7 @@
 import { FakeModel } from './providers/fakeModel.js';
 import { CONTESTANTS } from './strategies/index.js';
 import { FIXTURE_TASK, FIXTURE_VALUES, buildFixtureTools } from './fixtures/task.js';
-import { renderRace, renderJudgment } from './tui.js';
+import { renderRace, renderJudgment, renderVerdictScreen } from './tui.js';
 import { FakeJudge, RUBRIC, scoreMatch } from './judge/index.js';
 
 /**
@@ -85,6 +85,7 @@ export async function runRace({ delayMs = 0 } = {}) {
 
   const judgment = scoreMatch({ task: FIXTURE_TASK, rubric: RUBRIC, judge: buildFixtureJudge(), raceResults });
   await renderJudgment(judgment, RUBRIC, { delayMs });
+  await renderVerdictScreen(judgment, RUBRIC, { delayMs });
 
   return {
     results: raceResults.map(({ name, result }) => ({ name, rounds: result.history.length, status: result.status })),
